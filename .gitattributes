@@ -1,0 +1,11 @@
+# Normalize line endings: store LF in the repo, check out native on Windows.
+# Stops the LF→CRLF warnings showing up as phantom diffs across the team.
+* text=auto eol=lf
+
+# Binary assets — never normalize.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.pdf binary
+*.ico binary

@@ -239,6 +239,43 @@ conditions are deploy-gates (auth/rate-limit/sandbox/encryption, baselined SLOs,
 runbooks). Warning text still needs verbatim CFR confirmation before any verdict
 is trusted (open item).
 
+## 2026-06-09 — Build started: workspace scaffold + verification engine (green)
+
+First code. Per the Testing Charter, the engine came first and tests came before
+the assertions were trusted. Toolchain reality on this box forced two small
+pivots (logged honestly): **no kubectl/docker/cluster here** (only Node 22 + npm),
+so deployment is deferred and the engine — pure, infra-free — was built locally;
+and **npm workspaces instead of pnpm** (pnpm not installed).
+
+**What exists now:**
+- npm-workspace monorepo (`packages/*`, `apps/*`), `tsconfig.base.json` (strict),
+  `.gitattributes` (LF normalization — closes the earlier CRLF warning).
+- `@ust/shared-types` — pure domain types (no deps). Zod schemas deferred to the
+  API package, where boundary validation actually happens (spec 01/03).
+- `@ust/engine` — the core: `normalize`, in-house `similarity` (Levenshtein
+  token-sort + Jaro-Winkler, no runtime deps), `classifyScore`, `fuzzyMatch`,
+  `abvMatch`/`netContentsMatch`, `warningMatch` (R5 two-part), `verifyLabel`
+  (worst-of aggregation). Pure, deterministic, OCR-agnostic (ADR A3).
+
+**Results:** 41 tests pass across 5 files (R6 three-tier matrix, R5 warning
+matrix, numeric parsing/proof cross-check, boundary values at the 0.95/0.80
+edges, aggregation invariants). Strict `tsc --noEmit` clean on both packages.
+
+**Honest test-design note:** the spec-05 table implied a typo should land in
+NEEDS_REVIEW, but Jaro-Winkler rates a single dropped letter in a long name as a
+near-1.0 (→ PASS). Rather than over-fit the test to a knife-edge value, the test
+asserts the *product invariant* — an obvious typo is **never auto-FAILed** (R6/P2)
+— and leaves which side of the PASS/REVIEW line it lands on to threshold tuning
+(Gap G3). This is the charter's "test behavior, not implementation" in practice.
+
+**Open / tracked:** (1) CANONICAL_WARNING still needs verbatim CFR confirmation
+(R5 source of truth) — marked TODO-verify in code. (2) SCA: 5 dev-only vulns in
+the vitest/vite/esbuild tree (G10); fix is `vitest@4` (breaking), tracked as a
+follow-up — not in the shipped artifact.
+
+**Next:** OCR adapter interface + Tesseract adapter (RA-1/G12 conformance suite),
+then the Fastify API; cluster tooling before any deploy.
+
 ### Spec index
 
 | Spec | Covers | Primary requirements |

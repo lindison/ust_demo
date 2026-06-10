@@ -141,6 +141,31 @@ Full RBAC/OIDC — deferred to production (G2), disproportionate for the prototy
 before deploy; residual risk drops from High to Low–Medium. Honors Zero Trust
 "verify explicitly" (SP 800-207) without building the full production IAM stack.
 
+### ADR-010 — Compute platform is Kubernetes (self-managed), in-cluster for dev
+
+**Context:** A self-managed Kubernetes cluster is available. This supersedes the
+ECS-Fargate compute choice implied by ADR-006 (AWS remains relevant only if the
+cluster is EKS; here it is self-managed / on-prem, which also best matches the
+egress-restricted TTB production network).
+
+**Decision:** Run as **Kubernetes Deployments**, not VMs or serverless. For
+**development**, everything runs in-cluster on the local `kubectl` context:
+API + workers as Deployments, Tesseract OCR as an in-cluster Deployment
+(satisfies RA-1 zero-egress natively — no PrivateLink needed), CloudNativePG for
+Postgres, MinIO for transient objects.
+
+**Chosen over:** VMs (hand-rolled scaling/health/rollout/sandbox — pure toil for a
+containerized 12-factor app); serverless for the interactive path (cold starts
+threaten R2's 5s budget — only batch workers scale-to-zero via KEDA).
+
+**Consequence:** Cheap because of RA-6 (adapters + 12-factor): local → cluster is
+a deploy change, not a rewrite. K8s primitives directly close open gates —
+separate Deployments + ResourceQuota/node-pool (G4), Ingress+WAF+rate-limit (G8),
+OCR pod with restrictive SecurityContext + deny-egress NetworkPolicy (G9),
+NetworkPolicies for zero-trust segmentation `[SC-7]`. **Setup gap (tracked):** the
+dev workstation currently lacks `kubectl`/a container runtime/a reachable cluster
+— must be provisioned before the first deploy; does not block engine development.
+
 ## What this architecture explicitly does NOT solve (re-stated)
 
 COLA integration (R10); production authn/authz & RBAC (G2); FedRAMP ATO (G5);
